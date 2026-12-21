@@ -49,7 +49,16 @@ function taskForm(company='',date='',leadId=''){return `<form onsubmit="addTask(
 function newTask(date=''){document.getElementById('view').innerHTML=`<div class="pagehead"><h1>New task</h1><button class="secondary" onclick="go(&quot;Today's Plan&quot;)">Back</button></div><section class="card">${taskForm('',date)}</section>`}
 function addTask(e,leadId=''){e.preventDefault();const f=Object.fromEntries(new FormData(e.target));db.tasks.push({id:uid(),title:f.title,company:f.company,date:f.date,notes:f.notes,leadId:leadId||'',done:false,createdAt:today()});if(leadId){const l=byCompany(leadId);if(l&&f.date)l.next=f.date}saveDB();toast('Task saved');if(leadId)profile(leadId);else go("Today's Plan")}
 function taskCard(t){return `<article class="item"><div class="itemmain"><h3>${esc(t.title)}</h3><div class="meta">${esc(t.date||'No date')}${t.company?' · '+esc(t.company):''}</div><div class="meta">${esc(t.notes||'')}</div></div><div class="actions"><button onclick="doneTask('${t.id}')">Done</button><button class="danger" onclick="deleteTask('${t.id}')">×</button></div></article>`}
-function doneTask(id){const t=db.tasks.find(x=>x.id===id);if(t)t.done=true;saveDB();toast('Task completed');render()}
+function doneTask(id){
+ const t=db.tasks.find(x=>x.id===id);
+ if(t){
+  t.done=true;
+  t.completedAt=today();
+ }
+ saveDB();
+ toast('Task completed');
+ render();
+}
 function deleteTask(id){db.tasks=db.tasks.filter(x=>x.id!==id);saveDB();render()}
 function quickTask(id){const l=byCompany(id);if(!l)return;const title=prompt('Next action for '+l.company+':','Call customer / follow up');if(!title)return;const date=prompt('Due date (YYYY-MM-DD), or leave blank:',l.next||today())||'';db.tasks.push({id:uid(),title,company:l.company,date,notes:'',leadId:id,done:false});if(date)l.next=date;saveDB();toast('Follow-up task saved');render()}
 function renderCleanup(v){const seen=new Set(),dupes=[],missing=[];for(const l of db.leads){const k=norm(l.company)+'|'+norm(l.mobile||l.email);if(seen.has(k)&&l.company)dupes.push(l);else seen.add(k);if(!l.company||(!l.mobile&&!l.email)||!l.next)missing.push(l)}v.innerHTML=`<div class="pagehead"><h1>Data Cleanup</h1><button class="secondary" onclick="backup()">Export backup</button></div><div class="grid">${stat('All leads',db.leads.length,"go('All Leads')")}${stat('Possible duplicates',dupes.length,"showCleanup('duplicates')")}${stat('Missing contact details',db.leads.filter(l=>!l.mobile&&!l.email).length,"showCleanup('missing')")}${stat('No follow-up date',db.leads.filter(l=>!l.next&&!isExisting(l)).length,"showCleanup('followup')")}</div><section class="card"><div class="row"><h3>Review data quality</h3><div class="actions"><button class="secondary" onclick="showCleanup('duplicates')">Duplicates</button><button class="secondary" onclick="showCleanup('missing')">Missing contact</button><button class="secondary" onclick="showCleanup('followup')">No next date</button></div></div><div id="cleanupRows">${cleanupTable(missing)}</div></section>`}
